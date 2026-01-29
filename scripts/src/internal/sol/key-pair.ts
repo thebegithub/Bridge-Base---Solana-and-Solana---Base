@@ -1,4 +1,5 @@
 import { existsSync } from "fs";
+import { readFile } from "fs/promises";
 import { homedir } from "os";
 import { join } from "path";
 import {
@@ -33,7 +34,8 @@ export async function getKeypairSignerFromPath(keypairPath: string) {
     throw new Error(`Keypair not found at: ${keypairPath}`);
   }
 
-  const keypairBytes = new Uint8Array(await Bun.file(keypairPath).json());
+  const fileContent = await readFile(keypairPath, "utf-8");
+  const keypairBytes = new Uint8Array(JSON.parse(fileContent));
   const keypair = await createKeyPairFromBytes(keypairBytes);
   const signer = await createSignerFromKeyPair(keypair);
   keypairSignerCache.set(keypairPath, signer);

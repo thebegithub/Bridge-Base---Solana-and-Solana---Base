@@ -1,9 +1,9 @@
-import { $ } from "bun";
+import { execSync } from "child_process";
 
 export async function findGitRoot(): Promise<string> {
   try {
-    const gitRoot = await $`git rev-parse --show-toplevel`.text();
-    return gitRoot.trim();
+    const gitRoot = execSync("git rev-parse --show-toplevel").toString().trim();
+    return gitRoot;
   } catch (error) {
     throw new Error("Not in a git repository or git not found");
   }

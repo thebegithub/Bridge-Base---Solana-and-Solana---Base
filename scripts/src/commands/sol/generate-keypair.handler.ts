@@ -1,3 +1,6 @@
+import { existsSync, mkdirSync, writeFileSync } from "fs";
+import { homedir } from "os";
+import { join } from "path";
 import { createKeyPairFromPrivateKeyBytes } from "@solana/keys";
 import { getAddressFromPublicKey } from "@solana/addresses";
 
@@ -24,14 +27,19 @@ export async function handleGenerateKeypair(): Promise<void> {
 
     const address = await getAddressFromPublicKey(publicKey);
 
-    logger.success("Keypair generated successfully!");
-    console.log({
-      keypair: {
-        address,
-        publicKey: Array.from(publicKeyBytes),
-        secretKey: Array.from(fullKeypairBytes),
-      },
-    });
+    // Ensure directory exists
+    const homeDir = homedir();
+    const configDir = join(homeDir, ".config", "solana");
+    const keypairPath = join(configDir, "id.json");
+
+    if (!existsSync(configDir)) {
+      mkdirSync(configDir, { recursive: true });
+    }
+
+    writeFileSync(keypairPath, JSON.stringify(Array.from(fullKeypairBytes)));
+
+    logger.success(`Keypair generated and saved to ${keypairPath}`);
+    logger.info(`Address: ${address}`);
   } catch (error) {
     logger.error("Failed to generate keypair:", error);
     throw error;

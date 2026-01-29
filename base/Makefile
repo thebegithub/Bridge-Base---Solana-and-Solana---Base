@@ -1,18 +1,38 @@
 -include .env
+-include ../.env
 
-# BASE_RPC=https://base-sepolia.cbhq.net
+
+ifdef BASE_RPC_URL
+BASE_RPC=$(BASE_RPC_URL)
+else
 BASE_RPC=https://mainnet.base.org
+endif
 
 ifndef LEDGER_ACCOUNT
 override LEDGER_ACCOUNT = 0
 endif
 
+# Wallet Configuration
+ifdef EVM_PRIVATE_KEY
+WALLET_ARGS = --private-key $(EVM_PRIVATE_KEY)
+else
+WALLET_ARGS = --ledger --hd-paths "m/44'/60'/$(LEDGER_ACCOUNT)'/0/0"
+endif
+
 # Update values in this section to specify token recipients / token amount
 ####################################################################################################
 # mainnet, sepolia_alpha or sepolia_prod
-ENV_NAME=mainnet
+ENV_NAME=alpha
 
-SOLANA_SOL_RECEIVER = 0x6e0019e37547b086395a9a6834f731bab5b631004ac22a6c9102047301e40c77
+ifeq ($(ENV_NAME), alpha)
+DEPLOYMENT_FILE=deployments/base_sepolia_alpha.json
+else ifeq ($(ENV_NAME), prod)
+DEPLOYMENT_FILE=deployments/base_sepolia_prod.json
+else
+DEPLOYMENT_FILE=deployments/base_$(ENV_NAME).json
+endif
+
+SOLANA_SOL_RECEIVER ?= 0x6e0019e37547b086395a9a6834f731bab5b631004ac22a6c9102047301e40c77
 USER_SPL_ATA = 0xfc6697ab185712eed628c12e499a3f4c2d4f73ced9dcc6eab8658bea86adb0e7
 USER_REMOTE_ERC20_ATA = 0x7227267f49cac157705e1a5f7ac9f9933c902ae5368cbcc2a12e06d0566f826c
 USER_REMOTE_ETH_ATA = 0x3e506b04e88dab39a3687fc5eb822c18f8301fc09cfe945c3394fc6baf9aef25
@@ -20,13 +40,13 @@ USER_REMOTE_ETH_ATA = 0x3e506b04e88dab39a3687fc5eb822c18f8301fc09cfe945c3394fc6b
 AMOUNT = 1000000000
 ####################################################################################################
 
-BRIDGE = $(shell jq -r '.Bridge' deployments/base_$(ENV_NAME).json)
-LOCAL_SOL = $(shell jq -r '.WrappedSOL' deployments/base_$(ENV_NAME).json)
-REMOTE_SOL = $(shell jq -r '.RemoteSOL' deployments/base_$(ENV_NAME).json)
-LOCAL_SPL = $(shell jq -r '.WrappedSPL' deployments/base_$(ENV_NAME).json)
-REMOTE_SPL = $(shell jq -r '.RemoteSPL' deployments/base_$(ENV_NAME).json)
-REMOTE_ERC20 = $(shell jq -r '.RemoteERC20' deployments/base_$(ENV_NAME).json)
-REMOTE_ETH = $(shell jq -r '.RemoteETH' deployments/base_$(ENV_NAME).json)
+BRIDGE = $(shell jq -r '.Bridge' $(DEPLOYMENT_FILE))
+LOCAL_SOL = $(shell jq -r '.WrappedSOL' $(DEPLOYMENT_FILE))
+REMOTE_SOL = $(shell jq -r '.RemoteSOL' $(DEPLOYMENT_FILE))
+LOCAL_SPL = $(shell jq -r '.WrappedSPL' $(DEPLOYMENT_FILE))
+REMOTE_SPL = $(shell jq -r '.RemoteSPL' $(DEPLOYMENT_FILE))
+REMOTE_ERC20 = $(shell jq -r '.RemoteERC20' $(DEPLOYMENT_FILE))
+REMOTE_ETH = $(shell jq -r '.RemoteETH' $(DEPLOYMENT_FILE))
 
 LOCAL_ETH = 0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE
 LOCAL_ERC20 = 0x4870D23984Dd663005EB8E2b616e4Ef62630183c
@@ -90,7 +110,7 @@ bridge-sol-to-solana:
 	REMOTE_TOKEN=$(REMOTE_SOL) \
 	TO=$(SOLANA_SOL_RECEIVER) \
 	AMOUNT=$(AMOUNT) \
-	forge script BridgeTokensToSolanaScript --ledger --hd-paths "m/44'/60'/$(LEDGER_ACCOUNT)'/0/0" --rpc-url $(BASE_RPC) --broadcast -vvvv
+	forge script BridgeTokensToSolanaScript $(WALLET_ARGS) --rpc-url $(BASE_RPC) --broadcast -vvvv
 
 .PHONY: bridge-spl-to-solana
 bridge-spl-to-solana:
@@ -127,3 +147,5 @@ check-root:
 .PHONY: check-count
 check-count:
 	@ cast call 0xCdfe10f911eD5039E031D6a7be3a0F97fA061C38 "count()" --rpc-url https://base-sepolia-dev.cbhq.net:8545
+
+

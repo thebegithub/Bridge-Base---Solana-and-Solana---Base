@@ -1,4 +1,4 @@
-import { sleep } from "bun";
+import { setTimeout as sleep } from "timers/promises";
 import {
   createSolanaRpc,
   getBase58Codec,
@@ -148,12 +148,11 @@ function buildEvmMessage(
     )
   );
 
-  const pubkey = getBase58Codec().encode(outgoing.address);
-
+  // Kita pakai helper bytes32FromPubkey yang sudah ada, biar aman
   const outerHash = keccak256(
     encodeAbiParameters(
       [{ type: "uint64" }, { type: "bytes32" }, { type: "bytes32" }],
-      [nonce, `0x${pubkey.toHex()}`, innerHash]
+      [nonce, bytes32FromPubkey(outgoing.address), innerHash]
     )
   );
 

@@ -1,0 +1,17 @@
+{
+  "name": "bridge-root",
+  "private": true,
+  "workspaces": [
+    "clients/*",
+    "scripts"
+  ],
+  "scripts": {
+    "base:withdraw": "cd base && make bridge-sol-to-solana",
+    "base:bridge-eth": "cd base && make bridge-eth-to-solana",
+    "solana:deposit": "yarn workspace scripts cli sol bridge bridge-sol",
+    "solana:airdrop": "yarn workspace scripts cli sol airdrop"
+  },
+  "dependencies": {
+    "bs58": "^6.0.0"
+  }
+}

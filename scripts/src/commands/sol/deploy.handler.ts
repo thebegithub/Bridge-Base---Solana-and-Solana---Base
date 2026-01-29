@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { $ } from "bun";
+import { execSync } from "child_process";
 import { existsSync } from "fs";
 import { join } from "path";
 import { homedir } from "os";
@@ -80,7 +80,10 @@ export async function handleDeploy(args: Args): Promise<void> {
 
     // Deploy program
     logger.info("Deploying program...");
-    await $`solana program deploy --url ${config.solana.rpcUrl} --keypair ${deployerKpPath} --program-id ${programKpPath} ${programBinaryPath}`;
+    execSync(
+      `solana program deploy --url ${config.solana.rpcUrl} --keypair ${deployerKpPath} --program-id ${programKpPath} ${programBinaryPath}`,
+      { stdio: "inherit" }
+    );
 
     logger.success("Program deployment completed!");
   } catch (error) {

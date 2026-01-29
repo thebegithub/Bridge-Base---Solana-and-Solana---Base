@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { $ } from "bun";
+import { execSync } from "child_process";
 import { existsSync } from "fs";
+import { copyFile, rename, readFile, writeFile } from "fs/promises";
 import { join } from "path";
 
 import { logger } from "@internal/logger";
@@ -55,26 +56,26 @@ export async function handleBuild(args: Args): Promise<void> {
     const programDefinitions: Array<
       Omit<ProgramContext, "libRsPath" | "backupPath" | "isRestored">
     > = [
-      {
-        name: "Bridge",
-        dir: "bridge",
-        kpArg: args.bridgeProgramKp,
-        configKeypairPath: config.solana.bridgeKpPath,
-      },
-      {
-        name: "Base Relayer",
-        dir: "base_relayer",
-        kpArg: args.baseRelayerProgramKp,
-        configKeypairPath: config.solana.baseRelayerKpPath,
-      },
-    ];
+        {
+          name: "Bridge",
+          dir: "bridge",
+          kpArg: args.bridgeProgramKp,
+          configKeypairPath: config.solana.bridgeKpPath,
+        },
+        {
+          name: "Base Relayer",
+          dir: "base_relayer",
+          kpArg: args.baseRelayerProgramKp,
+          configKeypairPath: config.solana.baseRelayerKpPath,
+        },
+      ];
 
     for (const definition of programDefinitions) {
       const libRsPath = await findLibRs(projectRoot, definition.dir);
       logger.info(`[${definition.name}] Found lib.rs at: ${libRsPath}`);
 
       const backupPath = `${libRsPath}.backup`;
-      await $`cp ${libRsPath} ${backupPath}`;
+      await copyFile(libRsPath, backupPath);
       logger.info(`[${definition.name}] Backed up lib.rs`);
 
       programContexts.push({
@@ -89,7 +90,7 @@ export async function handleBuild(args: Args): Promise<void> {
     const restoreAllLibs = async () => {
       for (const context of programContexts) {
         if (!context.isRestored && existsSync(context.backupPath)) {
-          await $`mv ${context.backupPath} ${context.libRsPath}`;
+          await rename(context.backupPath, context.libRsPath);
           logger.info(`[${context.name}] Restored lib.rs`);
           context.isRestored = true;
         }
@@ -118,20 +119,20 @@ export async function handleBuild(args: Args): Promise<void> {
         );
         logger.info(`[${context.name}] Program ID: ${programId}`);
 
-        const libContent = await Bun.file(context.libRsPath).text();
+        const libContent = await readFile(context.libRsPath, "utf-8");
         const updatedContent = libContent.replace(
           /declare_id!\("([^"]+)"\)/,
           `declare_id!("${programId}")`
         );
 
-        await Bun.write(context.libRsPath, updatedContent);
+        await writeFile(context.libRsPath, updatedContent);
         logger.info(`[${context.name}] Updated declare_id in lib.rs`);
       }
 
       // Build program with cargo-build-sbf
       logger.info("Running cargo-build-sbf...");
       const solanaDir = join(projectRoot, "solana");
-      await $`cargo-build-sbf`.cwd(solanaDir);
+      execSync("cargo-build-sbf", { cwd: solanaDir, stdio: "inherit" });
 
       logger.success("Program build completed!");
     } finally {
